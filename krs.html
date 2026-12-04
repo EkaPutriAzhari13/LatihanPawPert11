@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>KRS - Daftar Matkul</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 12px; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 24px; }
+    th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+    th { background: #f0f0f0; }
+    label { display: block; margin-top: 10px; font-weight: bold; }
+    input { padding: 6px; width: 260px; }
+    .error { color: #c00; font-size: 13px; margin-top: 2px; min-height: 16px; }
+    .ok { color: #070; margin-top: 10px; }
+    button { padding: 6px 14px; margin-top: 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Daftar Matkul (KRS)</h1>
+  <p>Halaman ini di <b>localhost:3000</b>, data diambil dari API <b>127.0.0.1:8000</b>.</p>
+
+  <table>
+    <thead>
+      <tr><th>Kode</th><th>Nama</th><th>SKS</th><th>Aksi</th></tr>
+    </thead>
+    <tbody id="isi"></tbody>
+  </table>
+  <div id="statusDaftar" class="error"></div>
+
+  <h2>Tambah Matkul</h2>
+  <div>
+    <label for="kode">Kode</label>
+    <input id="kode" placeholder="contoh: IF2107">
+    <div class="error" id="err-kode"></div>
+
+    <label for="nama">Nama</label>
+    <input id="nama" placeholder="contoh: Kecerdasan Buatan">
+    <div class="error" id="err-nama"></div>
+
+    <label for="sks">SKS</label>
+    <input id="sks" placeholder="1 sampai 6">
+    <div class="error" id="err-sks"></div>
+
+    <button onclick="tambah()">Tambah</button>
+    <div id="pesan" class="ok"></div>
+    <div class="error" id="err-umum"></div>
+  </div>
+
+  <script>
+    var API = "http://127.0.0.1:8000";
+    var KOLOM = ["kode", "nama", "sks"];
+
+    function bersihkanError() {
+      KOLOM.forEach(function (k) { document.getElementById("err-" + k).textContent = ""; });
+      document.getElementById("err-umum").textContent = "";
+      document.getElementById("pesan").textContent = "";
+    }
+
+    function muatDaftar() {
+      fetch(API + "/matkul")
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          var isi = document.getElementById("isi");
+          isi.innerHTML = "";
+          data.forEach(function (m) {
+            var tr = document.createElement("tr");
+            tr.innerHTML = "<td>" + m.kode + "</td><td>" + m.nama + "</td><td>" + m.sks +
+              "</td><td><button onclick=\"hapus('" + m.kode + "')\">Hapus</button></td>";
+            isi.appendChild(tr);
+          });
+          document.getElementById("statusDaftar").textContent = "";
+        })
+        .catch(function (e) {
+          document.getElementById("statusDaftar").textContent = "Gagal memuat daftar: " + e;
+          console.error(e);
+        });
+    }
+
+    function tambah() {
+      bersihkanError();
+      var sksTeks = document.getElementById("sks").value.trim();
+      var body = {
+        kode: document.getElementById("kode").value.trim(),
+        nama: document.getElementById("nama").value.trim(),
+        // angka dikirim sebagai angka; kalau bukan angka, kirim teks apa adanya agar server menolak (422)
+        sks: sksTeks !== "" && !isNaN(Number(sksTeks)) ? Number(sksTeks) : sksTeks
+      };
+
+      fetch(API + "/matkul", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      })
+        .then(function (res) {
+          if (res.status === 201) {
+            document.getElementById("pesan").textContent = "Matkul berhasil ditambahkan.";
+            KOLOM.forEach(function (k) { document.getElementById(k).value = ""; });
+            muatDaftar();
+            return;
+          }
+          return res.json().then(function (err) {
+            if (res.status === 422) {
+              // detail berupa daftar; loc terakhir = nama kolom, msg = pesan
+              err.detail.forEach(function (e) {
+                var kolom = e.loc[e.loc.length - 1];
+                var el = document.getElementById("err-" + kolom);
+                if (el) { el.textContent = e.msg; }
+              });
+            } else {
+              // 409 dan lainnya: detail berupa teks
+              document.getElementById("err-umum").textContent = err.detail;
+            }
+          });
+        })
+        .catch(function (e) {
+          document.getElementById("err-umum").textContent = "Gagal menghubungi server: " + e;
+          console.error(e);
+        });
+    }
+
+    function hapus(kode) {
+      fetch(API + "/matkul/" + encodeURIComponent(kode), { method: "DELETE" })
+        .then(function (res) {
+          if (res.status === 204) { muatDaftar(); }
+          else { document.getElementById("statusDaftar").textContent = "Gagal menghapus (status " + res.status + ")"; }
+        })
+        .catch(function (e) { document.getElementById("statusDaftar").textContent = "Gagal: " + e; });
+    }
+
+    muatDaftar();
+  </script>
+</body>
+</html>

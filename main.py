@@ -73,3 +73,11 @@ def ubah_matkul(kode: str, data: MatkulIn):
             daftar_matkul[i] = data.model_dump()
             return data
     raise HTTPException(status_code=404, detail="Matkul tidak ditemukan")
+
+@app.delete("/matkul/{kode}", status_code=204)
+def hapus_matkul(kode: str):
+    for i, m in enumerate(daftar_matkul):
+        if m["kode"] == kode:
+            daftar_matkul.pop(i)
+            return
+    raise HTTPException(status_code=404, detail="Matkul tidak ditemukan")
