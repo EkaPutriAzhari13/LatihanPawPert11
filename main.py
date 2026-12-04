@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 app = FastAPI()
 
@@ -45,3 +46,30 @@ def detail_matkul(kode: str):
 @app.get("/halo/{nama}")
 def halo(nama: str):
     return {"pesan": f"Halo, {nama}!"}
+class MatkulIn(BaseModel):
+    kode: str = Field(min_length=3, max_length=10)
+    nama: str = Field(min_length=3, max_length=100)
+    sks: int = Field(ge=1, le=6)
+
+
+class MatkulOut(BaseModel):
+    kode: str
+    nama: str
+    sks: int
+
+
+@app.post("/matkul", response_model=MatkulOut, status_code=201)
+def tambah_matkul(data: MatkulIn):
+    if any(m["kode"] == data.kode for m in daftar_matkul):
+        raise HTTPException(status_code=409, detail="Kode sudah ada")
+    daftar_matkul.append(data.model_dump())
+    return data
+
+
+@app.put("/matkul/{kode}", response_model=MatkulOut)
+def ubah_matkul(kode: str, data: MatkulIn):
+    for i, m in enumerate(daftar_matkul):
+        if m["kode"] == kode:
+            daftar_matkul[i] = data.model_dump()
+            return data
+    raise HTTPException(status_code=404, detail="Matkul tidak ditemukan")
